@@ -1,0 +1,28 @@
+name: backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "কত দিনের ব্যাকটেস্ট (যেমন 60)"
+        default: "60"
+      min_score:
+        description: "ন্যূনতম স্কোর (যেমন 70)"
+        default: "70"
+
+jobs:
+  bt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run backtest
+        env:
+          EXCHANGES: binance_spot,bybit,binance
+          DAYS: ${{ inputs.days }}
+          MIN_SCORE_IN: ${{ inputs.min_score }}
+        run: |
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          python3 backtest.py --days "$DAYS" --min-score "$MIN_SCORE_IN" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

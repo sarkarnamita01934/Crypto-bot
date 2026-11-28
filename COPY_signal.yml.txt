@@ -1,0 +1,38 @@
+name: signal-bot
+
+on:
+  schedule:
+    # প্রতি ৫ মিনিটে (GitHub-এর সর্বনিম্ন)। ৩ মিনিট থেকে শুরু, যাতে ঘণ্টার শুরুর ভিড় এড়ানো যায়
+    - cron: "3-59/5 * * * *"
+  workflow_dispatch:   # হাতে চালানোর বোতাম (Actions ট্যাব → Run workflow)
+
+permissions:
+  contents: write      # state.json কমিট করার জন্য
+
+concurrency:
+  group: signal-bot
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scan and send signals
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # GitHub-এর সার্ভার সাধারণত US-এ; Binance Futures ও Bybit সেখান থেকে ব্লক হতে পারে,
+          # তাই পাবলিক মার্কেট-ডেটা হোস্টকে আগে রাখা হলো
+          EXCHANGES: binance_spot,bybit,binance
+        run: python3 main.py --cron
+
+      - name: Save state
+        if: always()
+        run: |
+          git config user.name "signal-bot"
+          git config user.email "signal-bot@users.noreply.github.com"
+          git add state.json || true
+          git diff --cached --quiet || (git commit -m "state update" && git pull --rebase && git push)
